@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monitor Cuaca</title>
+<style>
+:root{
+  --bg:#f6f4ee;
+  --surface:#ffffff;
+  --surface-soft:#faf9f6;
+  --border:#e6e2d8;
+  --text:#1f2320;
+  --muted:#666b65;
+  --track:#ebe7dd;
+  --ok:#15803d;
+  --warn:#c2410c;
+  --err:#b91c1c;
+  --shadow:0 8px 24px rgba(31,35,32,.05);
+}
+html[data-theme="dark"]{
+  --bg:#0f1419;
+  --surface:#182028;
+  --surface-soft:#131a21;
+  --border:#283440;
+  --text:#eef2f5;
+  --muted:#9aa6b2;
+  --track:#26313c;
+  --ok:#4ade80;
+  --warn:#fb923c;
+  --err:#f87171;
+  --shadow:0 12px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background .25s,color .25s}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 20px 44px}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+  padding-bottom:14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+h1{margin:0;font-size:2rem;letter-spacing:-.02em}
+.actions{display:flex;gap:8px}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--text);
+  padding:8px 14px;border-radius:10px;font-size:.9rem;font-weight:500;cursor:pointer;
+  transition:background .15s,border-color .15s}
+.btn:hover{background:var(--surface-soft);border-color:var(--muted)}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+
+.status{display:flex;align-items:center;gap:8px;margin:14px 0 18px;font-size:.9rem;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--warn)}
+.dot.err{background:var(--err)}
+
+.hero{display:grid;grid-template-columns:1.85fr 1fr;gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:20px 22px;box-shadow:var(--shadow)}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.eyebrow{font-size:.82rem;color:var(--muted)}
+.place{font-size:1.15rem;font-weight:700;margin:2px 0}
+.date{font-size:.86rem;color:var(--muted)}
+.tag{font-size:.82rem;color:var(--muted);white-space:nowrap}
+
+.temp-row{display:flex;align-items:center;gap:20px;margin:24px 0 14px}
+#wxIcon{font-size:4rem;line-height:1;user-select:none}
+.temp{font-size:4.2rem;font-weight:700;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.temp sup{font-size:1.75rem;font-weight:600;vertical-align:super;margin-left:2px}
+#wxDesc{font-size:1rem;color:var(--muted);margin-top:8px}
+#clockText{font-size:.88rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.uv-title{font-weight:700;font-size:1rem}
+.uv-val{font-size:3.1rem;font-weight:700;line-height:1;margin:18px 0 6px;font-variant-numeric:tabular-nums}
+#uvLabel{font-size:1rem;font-weight:700;color:var(--ok)}
+.track{height:8px;border-radius:999px;background:var(--track);margin:14px 0 8px;overflow:hidden}
+.fill{height:100%;width:0;border-radius:999px;background:var(--ok);transition:width .7s ease,background .4s}
+.uv-meta{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.divider{height:1px;background:var(--border);margin:16px 0 12px}
+#uvAdvice{font-size:.86rem;color:var(--muted);line-height:1.4}
+
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:26px 0 12px;flex-wrap:wrap}
+.sec-head h2{margin:0;font-size:1.05rem}
+#measStatus{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}
+.metric{padding:16px 18px}
+.metric .label{font-size:.84rem;color:var(--muted)}
+.metric .val{font-size:1.55rem;font-weight:700;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.metric .sub{font-size:.8rem;color:var(--muted)}
+.metric.clickable{cursor:pointer}
+.metric.clickable:hover{border-color:var(--muted)}
+
+.panel{margin-top:20px;display:none}
+.panel.open{display:block}
+.panel h2{margin:0 0 14px;font-size:1rem}
+.pref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.pref-group label{display:block;font-size:.84rem;color:var(--muted);margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--border);background:var(--surface-soft);color:var(--text);
+  padding:6px 12px;border-radius:999px;font-size:.84rem;cursor:pointer}
+.seg button.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.topic-row{display:flex;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--border);flex-wrap:wrap;align-items:center}
+.topic-row input{flex:1;min-width:210px;border:1px solid var(--border);background:var(--surface-soft);
+  color:var(--text);padding:8px 12px;border-radius:10px;font-size:.9rem;font-family:ui-monospace,monospace}
+.note{font-size:.78rem;color:var(--muted);margin-top:8px}
+
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr}
+  .temp{font-size:3.4rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Monitor cuaca</h1>
+    <div class="actions">
+      <button class="btn" id="gearBtn" type="button">Pengaturan</button>
+      <button class="btn" id="themeBtn" type="button">Tema gelap</button>
+    </div>
+  </header>
+
+  <div class="status">
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText">Menghubungkan ke broker MQTT...</span>
+  </div>
+
+  <section class="hero">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">Kondisi saat ini</div>
+          <div class="place">Stasiun lokal</div>
+          <div class="date" id="dateText">Menunggu waktu...</div>
+        </div>
+        <div class="tag" id="condTag">Menunggu data</div>
+      </div>
+
+      <div class="temp-row">
+        <div id="wxIcon">&#127777;&#65039;</div>
+        <div>
+          <div class="temp"><span id="tempVal">--</span><sup id="tempUnit">&deg;C</sup></div>
+          <div id="wxDesc">Memuat cuaca...</div>
+        </div>
+      </div>
+      <div id="clockText">Waktu perangkat: --:--:--</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="uv-title">Indeks UV</div>
+        <div class="tag">Saat ini</div>
+      </div>
+      <div class="uv-val" id="uvVal">--</div>
+      <div id="uvLabel">Menunggu data</div>
+      <div class="track"><div class="fill" id="uvFill"></div></div>
+      <div class="uv-meta">
+        <span>Indeks saat ini</span>
+        <span id="uvMaxText">Maks hari ini: --</span>
+      </div>
+      <div class="divider"></div>
+      <div id="uvAdvice">Data UV akan tampil setelah perangkat mengirim pembaruan.</div>
+    </div>
+  </section>
+
+  <div class="sec-head">
+    <h2>Pengukuran hari ini</h2>
+    <div id="measStatus">Menunggu pembacaan sensor</div>
+  </div>
+
+  <section class="grid">
+    <div class="card metric">
+      <div class="label">Kelembapan</div>
+      <div class="val" id="humVal">--</div>
+      <div class="sub">Relatif</div>
+    </div>
+    <div class="card metric">
+      <div class="label">Angin</div>
+      <div class="val" id="windVal">--</div>
+      <div class="sub">Kecepatan</div>
+    </div>
+    <div class="card metric">
+      <div class="label">Kecerahan langit</div>
+      <div class="val" id="brightVal">--</div>
+      <div class="sub" id="brightSub">Berdasarkan tutupan awan</div>
+    </div>
+    <div class="card metric">
+      <div class="label">Durasi sinar matahari</div>
+      <div class="val" id="sunVal">--</div>
+      <div class="sub" id="sunSub">Total hari ini</div>
+    </div>
+    <div class="card metric clickable" id="radCard" title="Ketuk untuk ganti lux / W/m²">
+      <div class="label">Intensitas cahaya</div>
+      <div class="val" id="radVal">--</div>
+      <div class="sub" id="radSub">Ketuk untuk ganti satuan</div>
+    </div>
+  </section>
+
+  <section class="card panel" id="panel">
+    <h2>Preferensi tampilan</h2>
+    <div class="pref-grid">
+      <div class="pref-group">
+        <label>Satuan suhu</label>
+        <div class="seg" data-k="unit">
+          <button type="button" data-v="C">&deg;C</button>
+          <button type="button" data-v="F">&deg;F</button>
+        </div>
+      </div>
+      <div class="pref-group">
+        <label>Format jam</label>
+        <div class="seg" data-k="h12">
+          <button type="button" data-v="false">24 jam</button>
+          <button type="button" data-v="true">12 jam</button>
+        </div>
+      </div>
+      <div class="pref-group">
+        <label>Satuan cahaya</label>
+        <div class="seg" data-k="bu">
+          <button type="button" data-v="lux">lux</button>
+          <button type="button" data-v="w">W/m&sup2;</button>
+        </div>
+      </div>
+      <div class="pref-group">
+        <label>Simulasi kondisi</label>
+        <div class="seg" data-k="sim">
+          <button type="button" data-v="auto">Otomatis</button>
+          <button type="button" data-v="clear">Cerah</button>
+          <button type="button" data-v="cloudy">Berawan</button>
+          <button type="button" data-v="rain">Hujan</button>
+          <button type="button" data-v="storm">Badai</button>
+          <button type="button" data-v="fog">Kabut</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="topic-row">
+      <input id="topicInput" type="text" placeholder="topik-mqtt-kamu" aria-label="Topik MQTT">
+      <button class="btn primary" id="topicApply" type="button">Hubungkan topik</button>
+    </div>
+    <div class="note" id="topicNote">Broker: wss://broker.emqx.io:8084/mqtt</div>
+  </section>
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+const BROKER_WSS = 'wss://broker.emqx.io:8084/mqtt';
+const DEFAULT_TOPIC = 'bagas-4f6peh8i9k';
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+
+const DAYS = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const NAMES = {
+  0:'Cerah',1:'Cerah berawan',2:'Berawan sebagian',3:'Mendung',45:'Berkabut',48:'Berkabut tebal',
+  51:'Gerimis ringan',53:'Gerimis',55:'Gerimis lebat',61:'Hujan ringan',63:'Hujan sedang',65:'Hujan lebat',
+  80:'Hujan lokal',81:'Hujan lokal deras',82:'Hujan sangat deras',95:'Badai petir',96:'Badai petir & es',99:'Badai petir lebat'
+};
+const KN = {clear:'Cerah',cloudy:'Berawan',fog:'Berkabut',rain:'Hujan',storm:'Badai petir'};
+const KI = {
+  clear:['\u2600\uFE0F','\uD83C\uDF19'],
+  cloudy:['\u26C5','\u2601\uFE0F'],
+  fog:['\uD83C\uDF2B\uFE0F','\uD83C\uDF2B\uFE0F'],
+  rain:['\uD83C\uDF27\uFE0F','\uD83C\uDF27\uFE0F'],
+  storm:['\u26C8\uFE0F','\u26C8\uFE0F']
+};
+
+/* ---------- preferensi & state ---------- */
+const S = {unit:'C', h12:false, bu:'lux', sim:'auto', theme:'light', topic:DEFAULT_TOPIC};
+try { Object.assign(S, JSON.parse(localStorage.getItem('wc_gh_v1') || '{}')); } catch (e) {}
+const urlTopic = new URLSearchParams(location.search).get('t');
+if (urlTopic && /^[a-z0-9-]+$/i.test(urlTopic.trim())) {
+  S.topic = urlTopic.trim();
+}
+const save = () => { try { localStorage.setItem('wc_gh_v1', JSON.stringify(S)); } catch (e) {} };
+
+let D = null;
+let brokerState = 'connecting'; // connecting | connected | error
+let devStatus = 'unknown';      // unknown | online | offline
+let client = null;
+
+function kindOf(c) {
+  if (c <= 1) return 'clear';
+  if (c <= 3) return 'cloudy';
+  if (c <= 48) return 'fog';
+  if (c === 82 || c >= 95) return 'storm';
+  return 'rain';
+}
+function uvMeta(u) {
+  if (u < 3)  return ['Rendah', '#15803d', 'Aman beraktivitas di luar ruangan.'];
+  if (u < 6)  return ['Sedang', '#ca8a04', 'Gunakan kacamata hitam dan tabir surya saat siang.'];
+  if (u < 8)  return ['Tinggi', '#c2410c', 'Gunakan pelindung matahari dan cari teduh.'];
+  if (u < 11) return ['Sangat tinggi', '#b91c1c', 'Hindari paparan langsung saat tengah hari.'];
+  return ['Ekstrem', '#7e22ce', 'Sebisa mungkin tetap berada di tempat teduh atau dalam ruangan.'];
+}
+function luxText(r) {
+  const v = r * 110;
+  return (v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100).toLocaleString('id-ID') + ' lux';
+}
+function fmtClock(dateObj, h12) {
+  let h = dateObj.getUTCHours();
+  const m = dateObj.getUTCMinutes();
+  const s = dateObj.getUTCSeconds();
+  let ap = '';
+  if (h12) { ap = h >= 12 ? ' PM' : ' AM'; h = h % 12 || 12; }
+  return pad(h) + ':' + pad(m) + ':' + pad(s) + ap;
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = S.theme;
+  $('themeBtn').textContent = S.theme === 'dark' ? 'Tema terang' : 'Tema gelap';
+}
+function syncSegs() {
+  document.querySelectorAll('.seg').forEach(sg => {
+    const k = sg.dataset.k;
+    sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[k]) === b.dataset.v));
+  });
+}
+
+function updateStatus() {
+  const dot = $('statusDot');
+  dot.className = 'dot';
+  if (brokerState === 'connecting') {
+    $('statusText').textContent = 'Menghubungkan ke broker MQTT...';
+  } else if (brokerState === 'error') {
+    dot.classList.add('err');
+    $('statusText').textContent = 'Koneksi ke broker terputus, mencoba ulang...';
+  } else if (devStatus === 'online') {
+    dot.classList.add('ok');
+    $('statusText').textContent = 'Terhubung ke perangkat';
+  } else if (devStatus === 'offline') {
+    dot.classList.add('warn');
+    $('statusText').textContent = 'Broker terhubung • perangkat offline (menampilkan data terakhir)';
+  } else {
+    dot.classList.add('warn');
+    $('statusText').textContent = 'Broker terhubung • menunggu status perangkat...';
+  }
+}
+
+function renderClock() {
+  const tz = D && isNum(D.tz) ? D.tz : 7 * 3600;
+  const now = new Date(Date.now() + tz * 1000);
+  $('dateText').textContent = DAYS[now.getUTCDay()] + ', ' + now.getUTCDate() + ' ' + MONTHS[now.getUTCMonth()] + ' ' + now.getUTCFullYear();
+  $('clockText').textContent = 'Waktu perangkat: ' + fmtClock(now, S.h12);
+  return now.getUTCHours() + now.getUTCMinutes() / 60;
+}
+
+function renderWeather() {
+  const hr = renderClock();
+  const simActive = S.sim !== 'auto';
+  const ok = !!(D && D.ok);
+
+  const K = simActive ? S.sim : (ok ? kindOf(D.code) : 'clear');
+  const night = ok && isNum(D.day) && D.day >= 0 && !simActive ? D.day === 0 : (hr < 5.5 || hr >= 19);
+
+  $('wxIcon').textContent = KI[K][night ? 1 : 0];
+  $('condTag').textContent = simActive ? 'Simulasi kondisi aktif' : (ok ? 'Data langsung' : 'Menunggu data');
+  $('wxDesc').textContent = simActive
+    ? KN[K] + ' (simulasi)'
+    : (ok ? (NAMES[D.code] || KN[K]) : 'Memuat cuaca...');
+
+  if (!ok) return;
+
+  const tv = S.unit === 'F' ? D.temp * 9 / 5 + 32 : D.temp;
+  $('tempVal').textContent = tv.toFixed(1);
+  $('tempUnit').textContent = S.unit === 'F' ? '°F' : '°C';
+
+  // Status pembaruan pengukuran
+  const tz = isNum(D.tz) ? D.tz : 7 * 3600;
+  if (isNum(D.ts) && D.ts > 1700000000) {
+    const upd = new Date((D.ts + tz) * 1000);
+    $('measStatus').textContent = 'Diperbarui pukul ' + fmtClock(upd, S.h12);
+  } else {
+    $('measStatus').textContent = 'Data diterima dari perangkat';
+  }
+
+  // Kelembapan & angin
+  $('humVal').textContent = isNum(D.hum) ? Math.round(D.hum) + '%' : '--';
+  $('windVal').textContent = isNum(D.wind) ? D.wind.toFixed(1) + ' km/j' : '--';
+
+  // Kecerahan langit dari tutupan awan (cloud_cover)
+  if (isNum(D.cloud) && D.cloud >= 0) {
+    const bright = Math.max(0, Math.min(100, 100 - Math.round(D.cloud)));
+    $('brightVal').textContent = bright + '%';
+    $('brightSub').textContent =
+      bright >= 80 ? 'Sangat cerah' :
+      bright >= 60 ? 'Cerah berawan' :
+      bright >= 35 ? 'Berawan' :
+      bright >= 15 ? 'Redup' : 'Mendung tebal';
+  } else {
+    $('brightVal').textContent = '--';
+    $('brightSub').textContent = 'Awan tidak tersedia';
+  }
+
+  // Durasi sinar matahari (sunSec & daySec, 0 adalah nilai valid)
+  if (isNum(D.sunSec) && D.sunSec >= 0) {
+    const sH = D.sunSec / 3600;
+    $('sunVal').textContent = sH.toFixed(1) + ' jam';
+    if (isNum(D.daySec) && D.daySec > 0) {
+      const dH = D.daySec / 3600;
+      const pct = Math.min(100, Math.round((D.sunSec / D.daySec) * 100));
+      $('sunSub').textContent = 'dari ' + dH.toFixed(1) + ' j siang (' + pct + '%)';
+    } else {
+      $('sunSub').textContent = 'Total hari ini';
+    }
+  } else {
+    $('sunVal').textContent = '--';
+    $('sunSub').textContent = 'Belum tersedia';
+  }
+
+  // Intensitas cahaya (shortwave_radiation -> W/m² atau lux)
+  const sf = hr >= 6 && hr <= 18 ? Math.sin(Math.PI * (hr - 6) / 12) : 0;
+  let rad = -1;
+  let est = false;
+  if (!simActive && isNum(D.rad) && D.rad >= 0) {
+    rad = D.rad;
+  } else if (simActive) {
+    const cf = ({clear:1, cloudy:.55, fog:.35, rain:.25, storm:.12})[K] || .5;
+    rad = 1000 * sf * cf;
+    est = true;
+  } else if (isNum(D.cloud) && D.cloud >= 0) {
+    const cf = 1 - 0.75 * Math.pow(D.cloud / 100, 3.4);
+    rad = 1000 * sf * cf;
+    est = true;
+  }
+  if (rad >= 0) {
+    $('radVal').textContent = S.bu === 'w' ? Math.round(rad) + ' W/m²' : luxText(rad);
+    $('radSub').textContent = simActive ? 'Estimasi simulasi' : (est ? 'Estimasi dari awan' : 'Radiasi matahari');
+  } else {
+    $('radVal').textContent = '--';
+    $('radSub').textContent = 'Intensitas cahaya';
+  }
+
+  // Indeks UV & maks hari ini
+  if (isNum(D.uv) && D.uv >= 0) {
+    const [lbl, col, adv] = uvMeta(D.uv);
+    $('uvVal').textContent = D.uv.toFixed(1);
+    $('uvLabel').textContent = lbl;
+    $('uvLabel').style.color = col;
+    $('uvFill').style.width = Math.min(100, (D.uv / 11) * 100) + '%';
+    $('uvFill').style.background = col;
+    $('uvAdvice').textContent = adv;
+  } else {
+    $('uvVal').textContent = '--';
+    $('uvLabel').textContent = 'Tidak tersedia';
+    $('uvFill').style.width = '0%';
+  }
+  $('uvMaxText').textContent = isNum(D.uvMax) && D.uvMax >= 0
+    ? 'Maks hari ini: ' + D.uvMax.toFixed(1)
+    : 'Maks hari ini: --';
+}
+
+/* ---------- MQTT ---------- */
+function connectTopic(topic) {
+  const clean = topic.trim();
+  if (!clean || !/^[a-z0-9-]+$/i.test(clean)) {
+    $('topicNote').textContent = 'Topik hanya boleh huruf, angka, dan tanda minus (-).';
+    return;
+  }
+  S.topic = clean;
+  save();
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('t', clean);
+    history.replaceState(null, '', u.toString());
+  } catch (e) {}
+
+  $('topicInput').value = clean;
+  $('topicNote').textContent = 'Subscribe: ' + clean + '/state & ' + clean + '/status';
+
+  if (client) {
+    try { client.end(true); } catch (e) {}
+    client = null;
+  }
+  brokerState = 'connecting';
+  devStatus = 'unknown';
+  updateStatus();
+
+  const tState = clean + '/state';
+  const tStatus = clean + '/status';
+  client = mqtt.connect(BROKER_WSS, {
+    clientId: 'web-cuaca-' + Math.random().toString(16).slice(2, 10),
+    clean: true,
+    reconnectPeriod: 4000,
+    connectTimeout: 10000
+  });
+
+  client.on('connect', () => {
+    brokerState = 'connected';
+    client.subscribe([tState, tStatus]);
+    updateStatus();
+  });
+  client.on('reconnect', () => {
+    brokerState = 'connecting';
+    updateStatus();
+  });
+  client.on('error', () => {
+    brokerState = 'error';
+    updateStatus();
+  });
+  client.on('close', () => {
+    if (brokerState === 'connected') brokerState = 'error';
+    updateStatus();
+  });
+  client.on('message', (topicName, payload) => {
+    const msg = payload.toString();
+    if (topicName === tStatus) {
+      devStatus = msg.trim() === 'online' ? 'online' : 'offline';
+      updateStatus();
+    } else if (topicName === tState) {
+      try {
+        D = JSON.parse(msg);
+        renderWeather();
+      } catch (e) {}
+    }
+  });
+}
+
+/* ---------- interaksi ---------- */
+$('gearBtn').onclick = () => $('panel').classList.toggle('open');
+$('themeBtn').onclick = () => {
+  S.theme = S.theme === 'dark' ? 'light' : 'dark';
+  save();
+  applyTheme();
+};
+$('radCard').onclick = () => {
+  S.bu = S.bu === 'w' ? 'lux' : 'w';
+  save();
+  syncSegs();
+  renderWeather();
+};
+$('topicApply').onclick = () => connectTopic($('topicInput').value);
+$('topicInput').onkeydown = e => { if (e.key === 'Enter') connectTopic($('topicInput').value); };
+
+document.querySelectorAll('.seg').forEach(sg => {
+  sg.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const k = sg.dataset.k;
+    S[k] = k === 'h12' ? b.dataset.v === 'true' : b.dataset.v;
+    save();
+    syncSegs();
+    renderWeather();
+  });
+});
+
+applyTheme();
+syncSegs();
+renderClock();
+setInterval(renderClock, 1000);
+connectTopic(S.topic);
+</script>
+</body>
+</html>
